@@ -1,0 +1,4 @@
+name = "bugsopedia-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+# Secret (not stored here):  npx wrangler secret put ANTHROPIC_API_KEY
