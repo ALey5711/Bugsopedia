@@ -1,5 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
+import { getDeviceId } from './device';
 import type { Identification } from './types';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -20,9 +21,13 @@ export async function identifyBug(uri: string): Promise<Identification> {
   const image = await prepare(uri);
   const res = await fetch(`${API_URL}/identify`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-device-id': await getDeviceId() },
     body: JSON.stringify({ image, mediaType: 'image/jpeg' }),
   });
+  if (res.status === 429 || res.status === 503) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(body.message ?? 'Scanning is unavailable right now. Try again later.');
+  }
   if (!res.ok) throw new Error(`Identification failed (${res.status}). Try again.`);
   return (await res.json()) as Identification;
 }

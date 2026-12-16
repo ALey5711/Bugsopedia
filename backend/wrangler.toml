@@ -9,4 +9,16 @@ compatibility_date = "2026-01-01"
 #   claude-opus-5-5    most accurate, most expensive
 MODEL = "claude-sonnet-5-5"
 
+# Daily scan caps (UTC day). These bound your Claude spend:
+#   worst-case daily cost = LIMIT_GLOBAL x cost per scan
+LIMIT_PER_DEVICE = "10"
+LIMIT_PER_IP = "30"
+LIMIT_GLOBAL = "300"
+
+# Counter storage. Create it once, then paste the printed id below:
+#   npx wrangler kv namespace create LIMITS
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "REPLACE_WITH_ID_FROM_COMMAND_ABOVE"
+
 # Secret (not stored here):  npx wrangler secret put ANTHROPIC_API_KEY

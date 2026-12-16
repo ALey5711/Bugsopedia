@@ -2,7 +2,7 @@
 
 Bugsopedia is a field guide in your pocket. Snap a photo of any bug and the app identifies it, showing its name, habitat, region, diet and fun facts. Catch every species you find, build your personal bug collection and fill in your encyclopedia. Made with Expo for iOS, Android and tablets.
 
-> **Status: working prototype.** The scan, identify, save loop works end to end on a phone with Expo Go. It has not been tested on tablets, has no automated tests, no rate limiting, and still uses Expo's default icon and splash screen. See [Roadmap](#roadmap).
+> **Status: working prototype.** The scan, identify, save loop works end to end on a phone with Expo Go. It has not been tested on tablets, has no automated tests, and still uses Expo's default icon and splash screen. See [Roadmap](#roadmap).
 
 ## Contents
 
@@ -216,7 +216,13 @@ npx wrangler whoami
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-5. Deploy:
+5. Create the storage for the daily scan counters (once). It prints an `id`; paste it into `backend/wrangler.toml` in place of `REPLACE_WITH_ID_FROM_COMMAND_ABOVE`:
+
+```bash
+npx wrangler kv namespace create LIMITS
+```
+
+6. Deploy:
 
 ```bash
 npx wrangler deploy
@@ -286,11 +292,32 @@ It must print `"model":"claude-haiku-5-5"`. You can also see usage per model in 
 
 Before committing to a cheaper model, test the same 20 to 30 real bug photos on each model and compare the IDs.
 
-### Controlling cost
+### Controlling cost (scan limits)
 
-- Set a **monthly spend limit** in the Anthropic console, and think twice before turning on auto-reload.
-- The Worker URL is currently open to anyone who has it. **Add rate limiting before any public release** (see [Roadmap](#roadmap)).
-- Ideas: a daily scan limit per device, a cheaper model, or charging through a subscription.
+The Worker enforces **daily scan caps** (UTC day) before it ever calls Claude. They are set in `backend/wrangler.toml`:
+
+```toml
+LIMIT_PER_DEVICE = "10"   # scans per app install per day
+LIMIT_PER_IP     = "30"   # scans per network address per day
+LIMIT_GLOBAL     = "300"  # scans for the whole app per day
+```
+
+- **`LIMIT_GLOBAL` is your cost ceiling.** Worst-case daily spend is `LIMIT_GLOBAL x cost per scan`. Work out the cost per scan from the Anthropic console (Usage page) after a few test scans, then choose the global cap to match your daily budget.
+- The per-device limit uses an anonymous random ID the app creates on first launch (`src/lib/device.ts`). It is easy to reset by reinstalling, which is why the per-IP and global caps exist.
+- When a cap is hit, the app shows a friendly message ("You've used today's free scans. Come back tomorrow!") and no Claude call is made.
+- If the counters can't be read, the Worker **refuses the scan** (HTTP 503) instead of risking unlimited spend.
+- Counters live in Cloudflare KV. KV's free plan allows about 1,000 writes a day, and each scan writes 3 counters, so the free plan covers roughly 330 scans a day. That matches the default global cap of 300. For more, use the Workers Paid plan.
+- Counts are approximate under heavy simultaneous traffic (KV is not atomic). That is fine for a cost cap, but not for billing users.
+
+To change a limit, edit `wrangler.toml` and run `npx wrangler deploy`. To see today's count, open Cloudflare dashboard, Storage & Databases, KV, `LIMITS`, and look for keys starting with today's date (for example `2026-12-16:global`).
+
+Also do these in the Anthropic console, as a backstop that works even if something in the Worker breaks:
+
+- Set a **monthly spend limit** for the workspace.
+- Keep **auto-reload off**, or set a low cap, so the balance can't refill without you.
+- Keep the key's lifetime short and rotate it.
+
+Other ideas: a cheaper model, or charging through a subscription so heavier users pay for their own scans.
 
 ## Project layout
 
@@ -394,16 +421,16 @@ Real problems we hit while setting this up:
 - The Anthropic API key lives **only** in the Worker secret (`wrangler secret put`). Never put it in the app, `.env`, the repo, a chat, or an issue.
 - If a key is ever exposed, delete it in the Anthropic console and make a new one immediately.
 - Keep `.env` out of git (it is in `.gitignore`).
-- Don't share the Worker URL publicly until rate limiting exists; anyone with it can spend your credits.
+- The Worker URL is public by nature (the app calls it), so the daily caps are what protect your credits. Don't raise `LIMIT_GLOBAL` beyond what you are willing to pay in a day.
 
 ## Roadmap
 
-Done: scan, identify, entry screen, collection (on device), phone and tablet layouts, Worker proxy, agents, docs.
+Done: scan, identify, entry screen, collection (on device), phone and tablet layouts, Worker proxy, daily scan caps, agents, docs.
 
 Next, roughly in order:
 
 1. **Fix what real-world testing finds** (wrong IDs, slow scans, layout issues).
-2. **Rate limiting** on the Worker (per device per day).
+2. ~~Rate limiting on the Worker~~ (done: daily caps per device, IP and globally). Still to do: real user accounts or purchase-based limits for a public release.
 3. **Collection stats and progress** (by group, completion, "new discovery" moment).
 4. Search, filter and favorites.
 5. Custom app icon, splash screen and logo.
