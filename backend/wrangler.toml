@@ -1,4 +1,12 @@
 name = "bugsopedia-api"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
+
+[vars]
+# Which Claude model identifies the bugs. Change it, then run `npx wrangler deploy`.
+#   claude-haiku-5-5   cheapest and fastest, least accurate on look-alike species
+#   claude-sonnet-5-5  balanced (current default)
+#   claude-opus-5-5    most accurate, most expensive
+MODEL = "claude-sonnet-5-5"
+
 # Secret (not stored here):  npx wrangler secret put ANTHROPIC_API_KEY

@@ -13,7 +13,9 @@ and shows name, habitat, region, diet and fun facts; each find is "caught" into 
 
 ## Rules
 - Never put `ANTHROPIC_API_KEY` in the app. It lives only in the Worker (`wrangler secret`).
-- The app reads the backend URL from `EXPO_PUBLIC_API_URL`.
+- The app reads the backend URL from `EXPO_PUBLIC_API_URL` (local `.env`, never committed).
+- The Claude model is the `MODEL` var in `backend/wrangler.toml`; changing it needs `npx wrangler deploy`. Verify with `GET <worker-url>/health`.
+- Node 22.19+ is required (use nvm). Full setup, troubleshooting and roadmap are in `README.md`.
 - Original branding only: no Pokémon names, art, sounds or trade dress.
 - Support phones and tablets: lay out with `useWindowDimensions`, test both.
 - Facts must be accurate; when unsure, lower `confidence` and say so rather than guess.

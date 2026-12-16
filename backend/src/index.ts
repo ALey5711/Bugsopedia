@@ -25,10 +25,12 @@ Respond with ONLY a JSON object, no prose, matching exactly:
 If isBug is false, fill the other string fields with "" and funFacts with [].
 Never guess confidently: lower "confidence" when the photo is blurry or similar species look alike.`;
 
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'content-type',
-  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -38,6 +40,9 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const model = env.MODEL ?? DEFAULT_MODEL;
+    // Handy for checking which model is live: curl <worker-url>/health
+    if (req.method === 'GET' && url.pathname === '/health') return json({ ok: true, model });
     if (req.method !== 'POST' || url.pathname !== '/identify') return json({ error: 'not found' }, 404);
 
     const { image, mediaType } = (await req.json().catch(() => ({}))) as { image?: string; mediaType?: string };
@@ -51,7 +56,7 @@ export default {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: env.MODEL ?? 'claude-sonnet-5-5',
+        model,
         max_tokens: 1024,
         system: SYSTEM,
         messages: [{
